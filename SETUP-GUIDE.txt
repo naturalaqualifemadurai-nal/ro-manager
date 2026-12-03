@@ -1,0 +1,126 @@
+RO SERVICE MANAGER - COMPLETE SETUP GUIDE
+=========================================
+You get: Windows desktop software + Android app + Google Sheet storage
+         + automatic WhatsApp reminders, owner alerts, technician jobs, bills.
+
+Costs: apps, Google Sheet and GitHub are free. WhatsApp messages sent
+automatically are charged by Meta per message (small, utility rate).
+Before you pay anything, test with DRY_RUN (nothing is sent).
+
+ORDER:  A Google Sheet  >  B Build the apps  >  C Install  >  D WhatsApp  >  E Turn on
+
+---------------------------------------------------------------
+A. GOOGLE SHEET (your data storage)           ~10 minutes
+---------------------------------------------------------------
+1. Go to sheets.google.com and create a blank sheet "RO Service Data".
+2. Extensions > Apps Script. Delete the sample code.
+3. Paste ALL text from google-sheet-backend/Code.gs.
+4. Edit the settings at the top:
+     OWNER_PIN, STAFF_PIN   long and different (8+ characters)
+     OWNER_EMAIL            your Gmail
+     SHOP_NAME, SERVICE_MONTHS
+   Leave WA_ENABLED = false and DRY_RUN = true for now.
+5. Click Save. In the function list choose  setup  and click Run.
+   Allow permissions: Review permissions > your account > Advanced >
+   Go to project (unsafe) > Allow.
+6. Deploy > New deployment > gear icon > Web app
+     Execute as: Me      Who has access: Anyone
+   Click Deploy. COPY the Web app URL (ends with /exec).
+7. After any later edit of Code.gs: Deploy > Manage deployments > pencil >
+   Version: New version > Deploy.
+
+---------------------------------------------------------------
+B. BUILD THE APPS ON GITHUB (free)            ~20 minutes
+---------------------------------------------------------------
+1. github.com > create free account.
+2. + > New repository > name ro-manager > PUBLIC > Create.
+3. Click "uploading an existing file". Unzip this package. Drag in:
+     www, electron, .github, package.json, capacitor.config.json
+   DO NOT upload google-sheet-backend (it will contain your PINs) or
+   this guide if you wrote private notes in it. Click Commit changes.
+   If .github did not upload: Add file > Create new file > name it
+   .github/workflows/build.yml > paste the text > Commit.
+4. Actions tab > enable workflows if asked > wait for 3 green ticks
+   (android, windows, release) - about 15-25 minutes.
+   If it fails with a permission (403) error: Settings > Actions >
+   General > Workflow permissions > Read and write > Save > re-run.
+5. Your download links (replace YOUR-USERNAME):
+     Phone:   https://github.com/YOUR-USERNAME/ro-manager/releases/latest/download/RO-Service-Manager.apk
+     Windows: https://github.com/YOUR-USERNAME/ro-manager/releases/latest/download/RO-Service-Manager-Setup.exe
+
+---------------------------------------------------------------
+C. INSTALL
+---------------------------------------------------------------
+Android: open the .apk link on the phone > Install (allow "Install
+         unknown apps" if asked).
+Windows: open the .exe link > double-click the downloaded file. It installs
+         in one click and puts an icon on the desktop. If blue "Windows
+         protected your PC" appears: More info > Run anyway.
+First start (both): paste the Web app URL (from A6) and a PIN > Connect.
+Owner PIN sees everything. Staff PIN cannot see purchases/expenses/profit.
+Add your customers (or Settings > Move data from the old app).
+
+---------------------------------------------------------------
+D. WHATSAPP AUTOMATION SETUP (Meta)           1-7 days (approval wait)
+---------------------------------------------------------------
+Meta changes its menus often; names may differ slightly.
+1. Get a SIM number that is NOT used in WhatsApp / WhatsApp Business.
+2. business.facebook.com - create a business account and complete
+   business verification (shop name, address, GST or shop licence).
+3. developers.facebook.com > My Apps > Create App (Business) > add
+   "WhatsApp" > link your business account.
+4. Add your SIM as the WhatsApp sender number (OTP). Note the
+   PHONE NUMBER ID (not the phone number).
+5. Business Settings > Users > System users > add a system user > give it
+   your app and WhatsApp account > Generate token with permissions
+   whatsapp_business_messaging and whatsapp_business_management.
+   Copy the token once. Never share it in chat/email/GitHub.
+6. WhatsApp Manager > Message templates > Create, Category UTILITY,
+   Language English. Four templates, names exactly as shown:
+
+   service_reminder
+     Hello {{1}}, your RO water purifier service is due on {{2}}. Please reply to book a visit. - {{3}}
+
+   owner_service_alert
+     {{1}} service alert: {{2}} customers are due or overdue. {{3}}
+
+   technician_job
+     Service job: {{1}}, phone {{2}}, address {{3}}, model {{4}}, due {{5}}.
+
+   bill_message
+     Hello {{1}}, thank you for your purchase from {{2}}. Bill number {{3}}: total {{4}}, paid {{5}}, balance {{6}}.
+
+   Wait until all show APPROVED. If Meta changes one to "Marketing",
+   messages cost more.
+7. WhatsApp Manager > add a payment method.
+8. Tell customers when they buy that you will send service reminders and
+   bills on WhatsApp. Do not message people who object.
+
+---------------------------------------------------------------
+E. TURN ON AUTOMATION
+---------------------------------------------------------------
+1. Apps Script > Project Settings (gear) > Script properties > Add:
+     WA_TOKEN      = the token from D5
+     WA_PHONE_ID   = the Phone number ID from D4
+2. In Code.gs set:  OWNER_PHONE = '9XXXXXXXXX'
+   (optional) DEFAULT_TECH_PHONE = technician's number
+   Set  WA_ENABLED = true   and keep  DRY_RUN = true.
+   Save, then Deploy > Manage deployments > New version.
+3. Run function  dailyRun  once (Run button; allow the new permission
+   "connect to an external service"). Open the message_log tab in the
+   sheet. status "dry" rows show who WOULD get a message. Nothing is sent.
+4. When it looks right, set  DRY_RUN = false, save, redeploy (new version).
+   Run  testOwnerMessage  once: your own WhatsApp should receive a message.
+5. From now on it runs every day at about 9 AM (script time zone: Project
+   Settings > Time zone). You can see every send in message_log.
+6. Bills: when you save a sale in the app, the customer gets the bill on
+   WhatsApp (set AUTO_BILL = false to turn this off).
+
+TROUBLESHOOTING
+ * message_log status "error": read the detail column (wrong token,
+   template not approved, number not valid, no payment method).
+ * App says "The sheet did not answer": web app URL wrong, or Who has
+   access is not Anyone, or a new version was not deployed.
+ * Wrong PIN: PINs are in Code.gs; redeploy after changing them.
+ * Technician message is sent to ONE default number for now.
+ * Free Google Apps Script has daily limits; a small shop is far below.
